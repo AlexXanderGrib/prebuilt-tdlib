@@ -217,8 +217,30 @@ jobs:
           ref: ${{ needs.prepare-meta.outputs.commit-hash }}
           path: td
 
-      - name: Install dependencies
+      - name: Install dependencies (Apple Silicon)
+        if: matrix.spec.arch == 'arm64'
+        timeout-minutes: 10
         run: brew install gperf openssl@3 zlib php ninja ccache
+
+      - name: Install dependencies (Intel)
+        if: matrix.spec.arch == 'x64'
+        timeout-minutes: 10
+        working-directory: ${{ runner.temp }}
+        run: |
+          # Homebrew no longer ships most Intel bottles. Keep the runner's
+          # PHP, Ninja and OpenSSL instead of triggering source upgrades.
+          php --version
+          ninja --version
+          test -f "$(brew --prefix openssl@3)/lib/libcrypto.a"
+          brew install gperf zlib
+
+          # Installing ccache through Homebrew on Intel builds LLVM from source.
+          version=4.14.4
+          archive="ccache-$version-darwin.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/ccache/ccache/releases/download/v$version/$archive"
+          echo "de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72  $archive" | shasum -a 256 -c -
+          tar -xzf "$archive" "ccache-$version-darwin/ccache"
+          echo "$RUNNER_TEMP/ccache-$version-darwin" >> "$GITHUB_PATH"
 
       - name: Cache compiler output
         uses: actions/cache@v6
